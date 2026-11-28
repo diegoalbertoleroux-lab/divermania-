@@ -10,7 +10,7 @@ service cloud.firestore {
   function staff(){return owner() || (managed() ? policy().disabled != true : role() in ['cash','entrance','gamer','kitchen','supervisor','inventory']);}
   function display(kind){return signed() && 'screen' in request.auth.token && request.auth.token.screen == true && request.auth.token.board == kind && get(/databases/$(database)/documents/dispositivos/$(request.auth.token.deviceId)).data.revoked == false;}
   match /menu_publico/{id} {allow read: if true; allow write: if false;}
-  match /catalogo/{id} {allow read: if true; allow write: if false;}
+  match /catalogo/{id} {allow read: if staff(); allow write: if false;}
   match /inventario/{id} {allow read: if permitted('inventory.view',['cash','inventory','supervisor']); allow write: if false;}
   match /pedidos/{id} {allow read: if permitted('orders.view',['cash','kitchen','supervisor']); allow write: if false;}
   match /pases/{id} {allow read: if permitted('passes.view',['cash','entrance','gamer','supervisor']); allow write: if false;}

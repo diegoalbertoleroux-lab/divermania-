@@ -26,7 +26,7 @@ await db.doc('clientes/private').set({name:'Cliente privado',phone:'0000000000'}
 await db.doc('dispositivos/screen-test').set({revoked:false,kind:'orders'});
 await db.doc('tablero_pedidos/demo').set({number:101,status:'ready',displayName:'Cliente'});
 await db.doc('seguimiento/'+'a'.repeat(64)).set({number:101,status:'ready'});
-assert.equal(await allowed('catalogo/water'),200);
+assert.equal(await allowed('catalogo/water'),403);
 assert.equal(await allowed('inventario/water'),403);
 assert.equal(await allowed('clientes/private','screen'),403);
 assert.equal(await allowed('tablero_pedidos','screen'),200);
@@ -45,7 +45,7 @@ await assert.rejects(call('inventory.purchase',{id:'water',qty:10,costUsd:2},nul
 const menu=await call('catalog.public',{},null);assert.equal(menu.products[0].name,'Agua 500 ml');assert.ok(!JSON.stringify(menu).includes('\"stock\":'));
 await call('station.save',{name:'Play publica'});assert.equal((await db.collection('estaciones_publicas').get()).size,1);
 await call('catalog.image',{id:'water',image:'/icon.svg'});assert.ok((await db.doc('menu_publico/state').get()).data().revision);
-const orders=await Promise.allSettled([call('order.create',{name:'Una persona',items:[{productId:'water',qty:1}]},null),call('order.create',{name:'Otra persona',items:[{productId:'water',qty:1}]},null)]);
+const orders=await Promise.allSettled([call('order.create',{name:'Una persona',items:[{productId:'water',qty:1}]},'cash'),call('order.create',{name:'Otra persona',items:[{productId:'water',qty:1}]},'cash')]);
 assert.equal(orders.filter(x=>x.status==='fulfilled').length,1,JSON.stringify(orders.map(r=>({status:r.status,error:r.reason?.message}))));
 assert.equal((await db.doc('inventario/water').get()).data().stock,0);
 const order=orders.find(x=>x.status==='fulfilled').value;
@@ -151,4 +151,11 @@ assert.equal((await call('chat.inbox',{},'cash')).unread['dm_'+actors.admin.uid]
 await call('appearance.save',{mode:'dark',primary:'#123456',darkSidebar:'#334455'},'cash');assert.equal((await call('workspace.meta',{},'cash')).appearance.mode,'dark');
 console.log('NEW FLOWS OK: independent combo pieces, extras, stock once, PO numbering and partial receipt, private participant authorization, per-account reads and editable dark palette.');
 console.log('WORKER HTTP + FIRESTORE REST OK: roles, public tracking, protected stock, last-unit concurrency, cancellation, purchase retry, exclusive Play, paired/revoked TV, editable read policies, private incremental chat, partial payments, paused reception, personal preferences, barcodes, alarm acknowledgment, cash reconciliation and reviewed test archival.');
+
+const representative=await call('customer.family.save',{name:'Representante final QA',document:'V98765432',phone:'',children:['Niño A','Niño B']});
+const grouped=await call('ticket.group.create',{customerId:representative.id,paid:true,participants:[{name:'Niño A',kind:'child',area:'park',minutes:15},{name:'Niño B',kind:'adolescent',area:'play',minutes:15}],payments:[{method:'efectivo',amount:4}]});assert.equal(grouped.tickets.length,2);assert.notEqual(grouped.tickets[0].token,grouped.tickets[1].token);
+await call('profile.save',{nickname:'Encargado QA'});await call('chat.send',{channel:'equipo',text:'Mensaje con apodo'});assert.ok((await call('chat.list',{channel:'equipo'})).messages.some(m=>m.name==='Encargado QA'));
+const reservationPayload={name:'Responsable QA',phone:'04121234567',people:12,startAt:Date.parse('2027-02-01T10:00:00-04:00'),endAt:Date.parse('2027-02-01T12:00:00-04:00'),resource:'salon',exclusive:true,quote:100},reservation=await call('reservation.save',reservationPayload);await assert.rejects(call('reservation.save',reservationPayload),/reservado/);await call('reservation.payment',{id:reservation.id,payments:[{method:'efectivo',amount:20}]});await call('reservation.refund',{id:reservation.id,payments:[{method:'efectivo',amount:20}],reason:'Prueba de devolución'});await call('reservation.save',{...reservationPayload,id:reservation.id,status:'cancelled'});
+const review=await call('delivery.preview');assert.ok(review.backup.data.clientes.length>0);const reset=await call('delivery.reset.start',{mode:'operations',confirm:'BORRAR DATOS DE PRUEBA',backupDownloaded:true,fingerprint:review.fingerprint});let progress=reset;while(progress.state!=='done')progress=await call('delivery.reset.step',{id:reset.id});assert.equal((await db.collection('pedidos').get()).size,0);assert.equal((await db.collection('clientes').get()).size,0);assert.equal((await db.collectionGroup('mensajes').get()).size,0);assert.ok((await db.collection('catalogo').get()).size>0);assert.equal((await db.doc('control_meta/maintenance').get()).data().active,false);
+console.log('DELIVERY FLOWS OK: family groups, nickname, reservation conflict/deposit/refund and guarded resumable reset; demo project only.');
 await db.terminate();

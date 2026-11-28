@@ -15,8 +15,11 @@
   },
   "devDependencies": {
     "@zxing/browser": "^0.1.5",
-    "esbuild": "0.25.12",
-    "firebase": "^10.8.0",
-    "wrangler": "4.80.0"
+    "esbuild": "^0.28.2",
+    "firebase": "^13.4.0",
+    "wrangler": "^4.169.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7"
   }
 }

@@ -1,6 +1,6 @@
-export async function cashSnapshot(tx,db,actor){if(!actor)return tx.get(db.doc('turnos/current'));const [personal,shared]=await tx.getAll(db.doc('turnos/current_'+actor),db.doc('turnos/current'));return personal.data()?.status==='open'?personal:shared;}
+export async function cashSnapshot(tx,db,actor){if(!actor)return tx.get(db.doc('turnos/current'));const [personal,shared]=await tx.getAll(db.doc('turnos/current_'+actor),db.doc('turnos/current'));const chosen=personal.data()?.status==='open'?personal:shared;chosen.cashActor=actor;return chosen;}
 export function cashPost(tx,db,snapshot,payment,cents,direction=1){
- const s=snapshot?.data();if(s?.status!=='open')return;
+ const s=snapshot?.data();if(s?.status!=='open'){tx.set(db.collection('movimientos_sin_turno').doc(),{at:Date.now(),actor:snapshot?.cashActor||null,direction,amountCents:cents,payment,status:'pending-reconciliation'});return;}
  const totals={usd:0,ves:0,noncash:0,...s.totals},methods={...s.methods};
  for(const part of payment.parts||[{...payment,amountCents:cents}]){
   const amount=part.amountCents,original=Math.round(Number(part.originalAmount??amount/100)*100);

@@ -48,8 +48,9 @@ export function createGoogleAuth({credentials,project,fetcher=fetch,now=Date.now
         keys=fresh;keysUntil=now()+Math.min(Number(/max-age=(\d+)/.exec(response.headers.get('Cache-Control')||'')?.[1])||3600,21600)*1000;
       }
       const key=keys.get(header.kid);if(!key||!await crypto.subtle.verify(algorithm,key,Buffer.from(parts[2],'base64url'),encoder.encode(parts[0]+'.'+parts[1])))throw new Error();
+      const account=await getUser(claims.sub);if(!account||account.disabled===true||Number(account.validSince||0)>claims.auth_time)throw new Error();
       return {uid:claims.sub,token:claims};
-    }catch{throw new OperationError('unauthenticated','La sesión venció o no es válida. Vuelve a iniciar sesión.');}
+    }catch(error){if(error instanceof OperationError&&error.code==='unavailable')throw error;throw new OperationError('unauthenticated','La sesión venció o no es válida. Vuelve a iniciar sesión.');}
   }
   async function createCustomToken(uid,claims){const issued=Math.floor(now()/1000);return sign({iss:credentials.client_email,sub:credentials.client_email,aud:'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',iat:issued,exp:issued+3600,uid,claims});}
   async function revokeRefreshTokens(uid){await request('accounts:update',{localId:uid,validSince:String(Math.floor(now()/1000))});}

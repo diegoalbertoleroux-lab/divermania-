@@ -13,26 +13,28 @@ const text=v=>String(v||'').trim().slice(0,400);
 const rows=s=>s.docs.map(d=>({id:d.id,...d.data()}));
 export function createManagement({db,once}){
  return async function handle(type,p,key,actor,access){
-  if(type==='order.payment'&&Array.isArray(p.payments))return once(type,p,key,actor,async(tx,now)=>{
+  if(type==='order.payment')return once(type,p,key,actor,async(tx,now)=>{
    const [snap]=await tx.getAll(db.doc('pedidos/'+id(p.id)));const shift=await cashSnapshot(tx,db,actor);
    if(!snap.exists)throw new OperationError('not-found','Pedido no encontrado.');
    const o=orderFromCloud(snap.id,snap.data());if(o.archived||o.status==='cancelled'||o.paymentConfirmed)throw new OperationError('failed-precondition','El pedido no admite otro pago.');
-   const paid=o.paidCents||0,payment=normalizePayments(p.payments,o.total-paid,{partial:true}),paidCents=paid+payment.amountCents;
+   if(o.stockCommitted===false&&o.status==='pending')throw new OperationError('failed-precondition','Acepta el pedido en cocina antes de registrar su pago.');
+   const paid=o.paidCents||0,due=o.total-paid,legacyRate=(p.currency&&p.currency!=='USD')?Number(p.rate):1,parts=Array.isArray(p.payments)?p.payments:[{method:p.method||'efectivo',currency:p.currency||'USD',rate:legacyRate,amount:due/100*legacyRate,externalRef:p.externalRef||p.invoiceRef||''}],payment=normalizePayments(parts,due,{partial:true}),paidCents=paid+payment.amountCents;
    Object.assign(o,{paidCents,paymentConfirmed:paidCents===o.total,receiptRecorded:true,payment,invoiceRef:text(p.invoiceRef)||o.invoiceRef||'Control interno',paidAt:now,updatedAt:now,payments:[...(o.payments||[]),...payment.parts.map(part=>({...part,at:now,actor,key}))]});
    cashPost(tx,db,shift,payment,payment.amountCents);tx.set(snap.ref,orderToCloud(o),{merge:true});
    tx.set(db.doc('pagos_pedidos/'+key),{orderId:o.id,at:now,actor,...payment});
    return {id:o.id,order:o,paidCents,remainingCents:o.total-paidCents};
   });
+  if(type==='customer.lookup'){const document=identity(p.document),index=await db.doc('identidades/'+digest(document)).get();if(!index.exists)return {customer:null};const c=await db.doc('clientes/'+index.data().customerId).get();return {customer:c.exists?{id:c.id,...c.data()}:null};}
   if(type==='customer.family.save')return once(type,p,key,actor,async(tx,now)=>{
-   const document=identity(p.document),name=childName(p.name),phone=normalizePhone(p.phone);if(name.length<2||phone.length<10||phone.length>15||p.consent!==true)throw new OperationError('invalid-argument','Completa nombre, teléfono y consentimiento del representante.');
-   const index=db.doc('identidades/'+digest(document)),phoneIndex=db.doc('identidades/phone_'+digest(phone));
-   const [docIndex,phIndex,legacy]=await tx.getAll(index,phoneIndex,db.doc('clientes/'+digest(phone)));
+   const document=identity(p.document),name=childName(p.name),phone=normalizePhone(p.phone);if(name.length<2||(phone&&(phone.length<10||phone.length>15)))throw new OperationError('invalid-argument','Completa el nombre y revisa el teléfono del representante.');
+   const index=db.doc('identidades/'+digest(document)),phoneIndex=db.doc('identidades/phone_'+digest(phone||document));
+   const [docIndex,phIndex,legacy]=await tx.getAll(index,phoneIndex,db.doc('clientes/'+digest(phone||document)));
    const customerId=p.id?id(p.id):docIndex.data()?.customerId||phIndex.data()?.customerId||(legacy.exists?legacy.id:digest(document));
    if(docIndex.exists&&docIndex.data().customerId!==customerId||phIndex.exists&&phIndex.data().customerId!==customerId)throw new OperationError('failed-precondition','El documento o teléfono ya pertenece a otra ficha.');
    const ref=db.doc('clientes/'+customerId),previous=await tx.get(ref),old=previous.data()||{};
    if(old.document&&old.document!==document)throw new OperationError('failed-precondition','No cambies la identidad de una ficha existente.');
    const children=[...(old.children||[])];for(const raw of Array.isArray(p.children)?p.children:[]){const name=childName(raw.name||raw);if(name.length<2)continue;if(!children.some(c=>normalizedName(c.name)===normalizedName(name)))children.push({id:digest(customerId+':'+normalizedName(name)).slice(0,24),name,representativeId:customerId,representativeName:childName(p.name),createdAt:now});}if(children.length>30)throw new OperationError('invalid-argument','Revisa los niños vinculados.');
-   const customer={...old,id:customerId,name,document,phone,children:children.map(c=>({...c,representativeName:name})),consent:true,consentAt:old.consentAt||now,promotions:p.promotions===true,createdAt:old.createdAt||now,updatedAt:now};
+   const customer={...old,id:customerId,name,document,phone,children:children.map(c=>({...c,representativeName:name})),serviceRecord:true,privacyNoticeVersion:'operacion-v1',consent:old.consent===true||p.consent===true,consentAt:old.consentAt||(p.consent===true?now:null),promotions:p.promotions===true?true:p.promotions===false?false:old.promotions===true,createdAt:old.createdAt||now,updatedAt:now};
    tx.set(ref,customer);tx.set(index,{customerId});tx.set(phoneIndex,{customerId});return {id:customerId,customer};
   });
   if(type==='inventory.history'){const all=rows(await db.collection('movimientos_inventario').get());return {movements:all.filter(m=>m.ingredientId===p.id||Object.hasOwn(m.moves||{},p.id)).sort((a,b)=>b.at-a.at).slice(0,200)};}

@@ -1,2 +1,2 @@
 import {BrowserMultiFormatReader} from '@zxing/browser';
-export async function startCamera(video,onCode){const reader=new BrowserMultiFormatReader();return reader.decodeFromConstraints({video:{facingMode:{ideal:'environment'}},audio:false},video,(result,error,controls)=>{if(result){controls.stop();onCode(result.getText());}});}
+export async function startCamera(video,onCode,{continuous=false}={}){const reader=new BrowserMultiFormatReader();let last='',seenAt=0;return reader.decodeFromConstraints({video:{facingMode:{ideal:'environment'}},audio:false},video,(result,error,controls)=>{if(result){const value=result.getText(),now=Date.now(),accept=value!==last||now-seenAt>1000;last=value;seenAt=now;if(accept){if(!continuous)controls.stop();onCode(value);}}});}
