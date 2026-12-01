@@ -1,3 +1,4 @@
+import {hasAvailableOption,startingPrice} from './menu-options.js';
 import {packages,schedules} from './settings.js';
 export const controlReference=number=>'TAQ-'+String(number).padStart(6,'0');
 export const visitorName=t=>t.childName||t.name||'Visitante';
@@ -10,8 +11,8 @@ export function daySchedule(now=Date.now()){
  return day==='Sun'?schedules[2]:['Fri','Sat'].includes(day)?schedules[1]:schedules[0];
 }
 export function promotionalSlides(catalog,now=Date.now()){
- const products=catalog.filter(p=>p.enabled!==false&&Number.isInteger(p.price)&&p.price>0&&p.image),recommended=products.filter(p=>p.cat==='combos'),featured=(recommended.length?recommended:products).slice(0,5);
- const slides=featured.map(p=>({id:p.id,kind:'food',eyebrow:'MIENTRAS DISFRUTAS',title:p.name,detail:'Personalízalo desde el menú.',price:p.price,image:p.image}));
+ const products=catalog.filter(p=>hasAvailableOption(p)&&Number.isInteger(p.price)&&p.price>0&&p.image),recommended=products.filter(p=>p.cat==='combos'),featured=(recommended.length?recommended:products).slice(0,5);
+ const slides=featured.map(p=>({id:p.id,kind:'food',eyebrow:'MIENTRAS DISFRUTAS',title:p.name,detail:'Personalízalo desde el menú.',price:startingPrice(p),pricePrefix:p.options?.length?'Desde ':'',image:p.image}));
  const schedule=daySchedule(now);
  const park=packages.park.find(p=>p.minutes===60),play=packages.play.find(p=>p.minutes===60);
  slides.splice(Math.min(1,slides.length),0,{id:'park',kind:'park',eyebrow:'PARQUE INFANTIL',title:'Una hora para jugar.',detail:'60 minutos + perro y cotufas. Pago en taquilla.',price:park.price});

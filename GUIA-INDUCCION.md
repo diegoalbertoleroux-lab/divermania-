@@ -129,3 +129,11 @@ Versión web · noviembre de 2026. Capacitación por funciones y preparación de
 4. Si hay un envío incierto, conserva el identificador y recupéralo. Si no hay conexión, activa datos móviles; no presentes como confirmado un pedido o pago sin respuesta del servidor.
 5. Antes de abrir prueba impresora física, cámara/lector, sonido, TV y correo de recuperación. Ningún sistema garantiza cero fallos: las comprobaciones y el procedimiento de contingencia reducen el impacto.
 
+
+## 18. Variantes, Fiesta, Pasapalos y modalidad de entrega
+
+1. En Catálogo, completa Ingredientes detallados para el cliente con información real. El texto es público; las cantidades de recetas siguen siendo internas.
+2. Añade variantes como Pollo o Carne solo a los productos que las permitan. Cada variante comienza con receta vacía. Revisa ingredientes y precio; vacío usa el precio base. Desmarca Disponible para una variante agotada.
+3. Fiesta y Pasapalos son categorías del menú. Configura paquetes fijos por receta o elección de variedades mediante Componentes y extras. Comprar alimentos no reserva un espacio: usa Reservaciones para el horario. No ofrezcas paquetes sin cantidades y precios confirmados.
+4. Los empacados y recetas con cantidades conocidas se ocultan si no hay stock suficiente para la preparación normal. Si faltan gramajes, el encargado controla manualmente su disponibilidad. La disponibilidad puede cambiar mientras el cliente elige; el servidor revisa antes de registrar.
+5. En el detalle del pedido, Comer aquí / para llevar permite cambiar modalidad y mesa hasta antes de entregar. Conserva precio, pagos y productos. Revisa la alerta de cocina y los empaques; vuelve a imprimir la comanda si corresponde. Delivery requiere revisión aparte por dirección y posibles cargos.

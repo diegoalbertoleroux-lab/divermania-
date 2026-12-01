@@ -1,3 +1,6 @@
+import {changeFulfillment} from '../shared/fulfillment.js';
+import {publicOrder} from '../shared/domain.js';
+import {boardOrder} from '../shared/presentation.js';
 import {createHash} from 'node:crypto';
 import {normalizePayments,paymentMethods,currencies} from '../shared/payments.js';
 import {identity,normalizedName,childName,shoppingAdvice,recipeCost} from '../shared/management.js';
@@ -13,6 +16,7 @@ const text=v=>String(v||'').trim().slice(0,400);
 const rows=s=>s.docs.map(d=>({id:d.id,...d.data()}));
 export function createManagement({db,once}){
  return async function handle(type,p,key,actor,access){
+  if(type==='order.fulfillment')return once(type,p,key,actor,async(tx,now)=>{const ref=db.doc('pedidos/'+id(p.id)),snap=await tx.get(ref);if(!snap.exists)throw new OperationError('not-found','Pedido no encontrado.');const o=orderFromCloud(snap.id,snap.data());let change;try{change=changeFulfillment(o,p,now);}catch(e){throw new OperationError('failed-precondition',e.message);}if(!change.changed)return {id:o.id,changed:false};Object.assign(o,change.fields);tx.set(ref,orderToCloud(o),{merge:true});if(o.token)tx.set(db.doc('seguimiento/'+o.token),{...publicOrder(o),id:o.id});if(['preparing','ready'].includes(o.status))tx.set(db.doc('tablero_pedidos/'+o.id),boardOrder(o));tx.set(db.doc('cambios_entrega/'+key),{orderId:o.id,number:o.number,actor,at:now,before:change.previous,after:{deliveryType:o.deliveryType,table:o.table},kitchenNotice:o.status!=='pending'});return {id:o.id,changed:true,kitchenNotice:o.status!=='pending'};});
   if(type==='order.payment')return once(type,p,key,actor,async(tx,now)=>{
    const [snap]=await tx.getAll(db.doc('pedidos/'+id(p.id)));const shift=await cashSnapshot(tx,db,actor);
    if(!snap.exists)throw new OperationError('not-found','Pedido no encontrado.');

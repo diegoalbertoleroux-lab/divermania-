@@ -1,65 +1,165 @@
-# Plan híbrido · pendiente de confirmación del cliente
+# Propuesta para conversar con el compañero · Divermanía
 
-No se ha cambiado la arquitectura publicada. La decisión y el presupuesto deben confirmarse antes de implementar este plan.
+**Estado: propuesta; no autorizada para implementar.** El sistema publicado continúa siendo web. Preparar este documento y mejorar el menú no instala un servidor local ni cambia la base de datos actual.
 
-## 1. Elegir qué significa operar sin internet
+## 1. Qué buscamos y qué debemos decidir primero
 
-Hay dos alcances distintos:
+Objetivo: que caja, cocina, inventario, parque/gamer y televisores compartan operaciones dentro del local cuando falle internet, manteniendo el menú público y la consulta remota del propietario cuando haya conectividad.
 
-| Alternativa | Durante la caída | Dueño desde casa | Televisores | Requisito |
-| --- | --- | --- | --- | --- |
-| Web instalada con borradores locales | Consulta copias, conserva borradores y relojes; confirma operaciones al recuperar conexión | Consulta la nube y su última actualización | Requieren internet para datos nuevos de otros equipos | Datos móviles como respaldo |
-| Híbrido con servicio en la red del local | Caja, cocina, inventario y pases comparten datos por LAN aun sin internet | Consulta la copia sincronizada; ve aviso de última sincronización | Navegador conectado al servicio LAN | Equipo local encendido, router, respaldo eléctrico y mantenimiento |
+Antes de comprar o desarrollar, ambos deben acordar:
 
-Instalar una web por sí sola no crea comunicación entre dispositivos desconectados de internet. Si se exige que caja, cocina y televisores vean operaciones nuevas durante una caída, hace falta una autoridad accesible dentro de la red local. La primera alternativa conserva el planteamiento web actual; la segunda requiere la aprobación expresa del cliente que quedó pendiente.
+| Decisión | Recomendación de partida | Qué falta confirmar |
+| --- | --- | --- |
+| Equipo servidor | Evaluar la PC de caja; mini PC dedicada si buscan mayor continuidad | Windows, RAM, SSD, uso actual y horarios |
+| Respaldo eléctrico | UPS para servidor y router | Autonomía y presupuesto |
+| Internet alternativo | Router con respaldo por datos móviles | Cobertura, operador, plan y costo |
+| Dispositivos | Navegadores/PWA para personal y televisores | Modelos de TV, navegadores, impresoras, lectores |
+| Atención de pedidos externos durante caídas | Confirmación local explícita; WhatsApp como aviso adicional | Quién atiende el teléfono y cómo importa pedidos |
+| Soporte | Responsable de actualizaciones, copias y recuperación | Persona, disponibilidad y condiciones de soporte |
+| Costos recurrentes | Nube, almacenamiento externo y WhatsApp oficial si se contrata | Tarifas vigentes y cuentas del propietario |
 
-## 2. Alcance y decisiones que deben aprobarse
+**Límite físico:** varias apps instaladas sin internet no comparten datos entre sí por el mero hecho de ser PWA. Hace falta un servicio accesible en la red local. Si no aceptan ese equipo y su mantenimiento, la alternativa es continuar web con respaldo de internet móvil.
 
-Definir número de cajas, estaciones y TVs; autonomía requerida; equipo disponible; impresoras; capacidad del router; respaldo de energía y datos móviles; responsable del soporte; costo de WhatsApp oficial; política de reservas y devoluciones. Acordar qué acciones se permiten sin conexión, especialmente pagos, cambios de precio, devoluciones y permisos.
+## 2. Qué haríamos y qué evitaríamos
 
-## 3. Diseño propuesto si se aprueba operación completa por LAN
+| Haríamos | Evitaríamos |
+| --- | --- |
+| Prototipo y piloto con copias aisladas | Experimentar primero en la base real |
+| Un responsable definido para cada dato | Dejar que nube y local sobrescriban saldos indistintamente |
+| Guardar cada venta y su envío pendiente en la misma transacción | Confiar en una cola que se pierda al cerrar el navegador |
+| Identificador único en pedido, cobro y reintento | Duplicar una orden al recibirla por dos canales |
+| Mostrar última sincronización | Mostrar datos antiguos como si fueran actuales |
+| HTTPS local, dispositivos vinculados y permisos por cuenta | Publicar la base local en internet o abrir puertos del router |
+| Respaldo probado y recuperación documentada | Considerar que descargar un archivo ya garantiza recuperación |
+| Actualizar en una pausa acordada | Reiniciar caja en medio de un cobro o con tiempos activos |
+| WhatsApp Business Platform oficial y estados de entrega | Prometer que un mensaje siempre llegará o automatizar WhatsApp Web |
+| Registrar pagos realizados y su moneda/tasa | Afirmar que el sistema verificó un banco sin integración bancaria |
 
-Mantener web pública, Authentication y acceso remoto en la nube. Añadir un servicio local con base SQLite transaccional, copias cifradas y acceso limitado a la LAN. Los navegadores del equipo y las TVs usan ese servicio; un agente sincroniza cambios con la nube. La base local será autoridad de caja, inventario y sesiones del establecimiento; la nube recibe pedidos externos y sirve reportes remotos con fecha de actualización.
+## 3. Arquitectura propuesta
 
-No abrir puertos del router hacia internet. Definir acceso HTTPS local y vinculación de dispositivos, cuentas individuales, sesiones con duración limitada y registro de acciones. No almacenar contraseñas de empleados en texto ni copiar claves de servicio al navegador. El acceso sin internet requiere una política explícita de credenciales locales y caducidad: una revocación remota no puede llegar mientras el equipo esté aislado.
+Tres piezas con responsabilidades distintas:
 
-## 4. Sincronización y conflictos
+1. **Servicio local:** aplicación de fondo instalada en Windows, con arranque automático, API local y base SQLite transaccional. La interfaz se abriría en navegador/PWA para conservar una experiencia ligera. La tecnología exacta se valida en el prototipo; no se ha construido ese instalador.
+2. **Red del negocio:** caja, cocina y televisores se conectan por LAN. El servidor entrega la interfaz y comunica cambios. Los clientes conectados al Wi-Fi autorizado pueden usar un acceso público local al menú.
+3. **Nube:** mantiene la página pública, recibe solicitudes externas y sirve consultas del dueño con la fecha de sincronización. Conserva una copia de los movimientos que el local haya enviado.
 
-Usar identificadores globales e idempotencia por operación. Guardar una cola persistente de salida junto con la operación de negocio en la misma transacción. El receptor acusa cada identificador y no lo aplica dos veces. Mantener revisiones, auditoría y reintentos con espera progresiva.
+La nube actual usa Cloudflare Pages/Workers y Firebase Authentication/Firestore. SQLite sería la base operativa local, no una copia que se reemplace con el último archivo descargado.
 
-Sincronizar movimientos de stock y dinero; no sobrescribir cantidades o saldos con la última copia recibida. Los turnos y correlativos deben tener rangos o identificadores por terminal. Precios, recetas y permisos tendrán versión y dueño definido. Las colisiones que no puedan conciliarse automáticamente se envían a una bandeja de revisión; no se elige silenciosamente el último valor.
+Si falla internet, la red local puede seguir funcionando. Si falla el servidor, el router o la electricidad, esa continuidad también se afecta: requieren contingencia y recuperación. Una sola PC local no constituye alta disponibilidad.
 
-El seguimiento y el panel del dueño muestran última sincronización. Si el local está aislado, no afirmar que un pedido ya fue recibido por cocina ni mostrar información antigua como actual.
+```mermaid
+flowchart LR
+    Cliente[Cliente desde fuera] --> Nube[Web pública y nube]
+    Dueno[Dueño desde casa] --> Nube
+    Nube <-->|Sincronización cuando hay internet| Local[PC con servicio y base local]
+    Local <--> Caja[Caja y cocina]
+    Local --> TV[Televisores por LAN]
+    Local <--> Wifi[Clientes en Wi-Fi autorizado]
+```
 
-## 5. Pedidos externos y WhatsApp
+## 4. Paso a paso de implementación
 
-El cliente crea su pedido en la nube, que genera ticket virtual y QR con un enlace de acceso limitado. Un proceso de entrega envía el aviso al teléfono del negocio mediante WhatsApp Business Platform oficial, con credenciales del negocio y las plantillas que correspondan. El teléfono con datos móviles puede recibirlo aunque falle el internet del local, siempre que su operadora y WhatsApp estén disponibles.
+### Paso 1 · Inventario técnico y reglas del negocio
 
-El mensaje incluye número, resumen y enlace al ticket; desde el ticket se imprime y desde el panel del equipo se abre la comanda. Si el servicio local no recibe aún la orden, el encargado puede importarla por su identificador mediante el teléfono o esperar la sincronización. Importación manual y sincronización automática usan el mismo identificador para evitar duplicados. Validar disponibilidad al aceptar; un mensaje enviado no garantiza stock ni aceptación.
+Revisar PC, red, impresoras, TVs y dispositivos. Confirmar monedas, métodos, turnos, permisos, reservas, paquetes, recetas y políticas de cancelación. Medir carga y definir los objetivos de recuperación y pérdida máxima de datos tolerable. Acordar qué puede hacer el dueño remotamente mientras el local esté aislado.
 
-Registrar estados de entrega del aviso, reintentos y alertas por fallo. Ningún canal garantiza entrega permanente: mantener un procedimiento para pedidos pendientes y, si procede, un canal alternativo contratado. El botón actual de WhatsApp solo prepara un mensaje para envío manual; no sustituye esta integración.
+**Para avanzar:** alcance y presupuesto confirmados por el cliente.
 
-## 6. Televisores e impresión
+### Paso 2 · Preparar una copia de trabajo
 
-Abrir en el navegador de la TV la dirección local vinculada y fijar la red del establecimiento. No requiere HDMI si el televisor tiene un navegador compatible; de lo contrario usar TV Box o equipo externo. Reservar direcciones en el router y probar reinicio de TV, router y servicio. Las pantallas seguirán mostrando estados de la autoridad local durante una caída de internet.
+Respaldar y verificar los datos actuales. Crear un entorno separado con pedidos de prueba, sin enviar WhatsApp reales ni cobrar. Identificar versiones de los registros y operaciones antiguas que requieran conciliación. No borrar el sistema web de producción.
 
-La impresión desde navegador abre el diálogo del sistema. Impresión silenciosa o automática de cocina requiere un agente de impresión local autorizado, control de trabajos, identificador único y marca de reimpresión. Un reintento no debe producir comandas nuevas sin distinguir copias.
+**Para avanzar:** una copia que pueda abrirse y restaurarse correctamente.
 
-## 7. Recuperación, seguridad y reservas
+### Paso 3 · Construir el servicio local
 
-Programar respaldos cifrados, rotación y copia fuera del equipo cuando haya conexión. Probar restauración en otro equipo, no solo descarga. Registrar alertas por poco disco, cola atascada, desfase horario y respaldo vencido. Establecer recuperación ante daño del PC y quién puede sustituirlo. El reinicio de entrega publicado no equivale a este sistema de recuperación.
+Reutilizar las reglas de precios, recetas, pagos y permisos que puedan compartirse. Implementar transacciones en SQLite, registro de movimientos, auditoría y recuperación tras apagado. Mantener stock, caja y reservas consistentes cuando dos empleados actúen a la vez. Los relojes guardan hora de finalización para sobrevivir al cierre de la interfaz; se controla el desfase del reloj del servidor.
 
-Asignar la edición de reservas a la autoridad local. Reservas externas durante aislamiento quedan por confirmar para evitar dobles asignaciones de un espacio. Anticipos y devoluciones se sincronizan por movimiento, conservando moneda y tasa. El dueño puede consultar desde casa lo que ya haya llegado a la nube, sin editar a ciegas registros que el local aún tenga pendientes.
+El instalador debe crear el servicio, carpeta de datos y registros, arranque automático y una herramienta de diagnóstico. El firewall se limita a las redes autorizadas. Desinstalar o actualizar no debe borrar datos sin una acción explícita.
 
-## 8. Fases y aceptación
+**Para avanzar:** venta, pago, cancelación, pase y reserva funcionan en LAN con el cable de internet desconectado.
 
-1. Confirmación del alcance, infraestructura, soporte y costos por el cliente.
-2. Prototipo aislado con datos de prueba; sin cambiar producción.
-3. Servicio LAN, persistencia y recuperación local.
-4. Sincronización y pruebas de duplicación/conflictos.
-5. Pedidos externos, WhatsApp oficial e importación idempotente.
-6. Televisores, impresoras y cuentas en equipos reales.
-7. Piloto en horario controlado con respaldo y plan de regreso a la web.
-8. Migración aprobada, inducción y monitoreo.
+### Paso 4 · Definir quién manda sobre los datos
 
-La aceptación debe demostrar: varias cajas sin internet; un mismo pedido recibido por WhatsApp y sincronización sin duplicarse; cobro dividido y devolución; stock concurrente; caída y reinicio de PC/router; impresora sin papel; reloj de pases correcto; TV actualizada por LAN; dueño viendo el aviso de datos antiguos; revocación al reconectar; restauración real de una copia. No se promete ausencia absoluta de fallos; se fija el comportamiento esperado y el procedimiento de recuperación.
+| Dato | Autoridad propuesta |
+| --- | --- |
+| Stock, compras, caja, pagos y sesiones del establecimiento | Servicio local |
+| Menú, precios y recetas publicados | Edición operativa local; réplica versionada hacia la nube |
+| Solicitud de pedido desde fuera | La nube registra la solicitud; el local acepta o rechaza |
+| Reserva de un espacio | Agenda local; solicitudes externas pendientes hasta validar |
+| Cuentas y permisos | Administración central con política explícita para su copia local |
+| Consulta remota del propietario | Copia de la nube con última sincronización visible |
+
+Una modificación remota sensible no se aplica a ciegas durante una caída: queda pendiente y se valida contra la revisión local. El flujo de edición remota debe acordarse, especialmente para precios, existencias, pagos y reservas.
+
+### Paso 5 · Construir la sincronización
+
+Guardar el movimiento y un registro de salida pendiente en la misma transacción local. Enviar por HTTPS, recibir confirmación y marcarlo como sincronizado. El receptor conserva los identificadores aplicados para rechazar duplicados. Después de un reinicio o caída se reanuda desde la última confirmación.
+
+Sincronizar movimientos, no reemplazar cantidades totales con el último valor recibido. Mantener una bandeja de errores y conflictos. Las operaciones que no puedan conciliarse con seguridad requieren revisión.
+
+Los identificadores técnicos serán globales. El número grande que ve el cliente se asignará sin colisiones; una solicitud web todavía no aceptada puede usar un código temporal distinto. No permitir que nube y PC generen por separado el mismo turno humano sin coordinación.
+
+**Para avanzar:** repetir y desordenar envíos, cortar internet y reiniciar el equipo no duplica ventas, cobros ni descuentos.
+
+### Paso 6 · Integrar al cliente y los pedidos externos
+
+El menú mantiene su diseño y su acceso público. Dentro del local, preparar un acceso al menú local mediante Wi-Fi y HTTPS confiable. La resolución de nombres, el certificado y la separación de redes se prueban en Android, iPhone y equipos reales; no se promete que un mismo QR cambie automáticamente de nube a LAN sin configuración.
+
+Fuera del local: nube guarda solicitud → emite ticket de solicitud → sistema local valida disponibilidad → acepta y asigna turno → cocina prepara → cliente sigue su estado.
+
+Cuando el local esté aislado, mostrar **Pendiente de aceptación del local**. El dueño desde casa podrá ver lo sincronizado y su antigüedad; no podrá ver movimientos nuevos de una PC que no tenga ninguna conexión.
+
+**Para avanzar:** solicitudes web no se presentan como recibidas por cocina sin confirmación y no reservan inventario indefinidamente.
+
+### Paso 7 · Añadir WhatsApp, si lo contratan
+
+Configurar WhatsApp Business Platform con cuenta del negocio, número, credenciales protegidas y plantillas cuando correspondan. Una cola entrega avisos, registra estados, reintenta y alerta de fallos. El mensaje lleva resumen e identificador y un enlace al ticket en la nube.
+
+**Un teléfono con datos puede recibir el aviso aunque la PC pierda internet, pero no sincroniza la PC automáticamente.** Opciones:
+
+- Preferida: restaurar la conexión del local mediante el router de respaldo móvil.
+- Contingencia a desarrollar: abrir el ticket en el teléfono y transferir al servicio local un archivo o QR con los datos completos firmados por la nube. El servicio verifica firma, vigencia e identificador; la posterior sincronización reconoce la misma orden. La transferencia debe probarse con los equipos y restricciones reales.
+- Último recurso operativo: registrar manualmente una referencia externa revisada por el encargado, con conciliación posterior. No prometer detección perfecta de duplicados si no se conserva la identidad original.
+
+**Escribir solamente el identificador de un pedido no permite descargar sus datos si el servidor local no tiene internet.** Tampoco basta el enlace del ticket para una importación completa sin acceso a la nube. WhatsApp es un aviso, no una garantía de aceptación o de entrega permanente.
+
+### Paso 8 · Vincular TVs e impresión
+
+Reservar la dirección del servidor en el router. Preparar enlaces locales HTTPS y vinculación de cada pantalla: pedidos, menú digital, parque o gamer. Las TVs usan navegador; una TV incompatible requiere TV Box o equipo externo por HDMI. Comprobar reconexión, pantalla completa, recorte, ahorro de energía y arranque después de un apagón.
+
+La red de invitados no debe tener acceso al panel privado. Si los clientes usan el menú local, solo se permite la ruta pública necesaria mediante reglas de red y servidor. El acceso de cada pantalla es revocable.
+
+La impresión actual abre el diálogo del sistema. Impresión silenciosa automática exigiría un agente local adicional, cola de trabajos, identificación de copias y soporte de la impresora. No suponer que imprimir equivale a registrar o aceptar un pedido.
+
+### Paso 9 · Cuentas, respaldo y actualizaciones
+
+Preparar autenticación local con credenciales verificadas de forma segura, permisos mínimos y caducidad de acceso sin conexión. No guardar contraseñas en texto ni copiar credenciales privadas de la nube a navegadores. Definir qué hacer si se revoca un empleado mientras la PC esté aislada: la revocación no puede llegar por una conexión inexistente.
+
+Programar respaldos consistentes de SQLite, incluida su escritura en curso; no copiar solo un archivo activo sin el procedimiento adecuado. Cifrar, rotar y enviar copias fuera del equipo cuando haya conexión. Probar restauración en otro equipo y conservar claves de recuperación bajo custodia del propietario.
+
+El actualizador verifica paquetes firmados, comprueba sincronización, crea respaldo y migra la base. Descarga automática si se desea; instalación en pausa autorizada. Mantener compatibilidad entre versiones de nube y local durante despliegues. Un regreso de versión incluye la estrategia de la base de datos para no perder operaciones nuevas. Las TVs recargan sus recursos de forma controlada desde el servidor local.
+
+### Paso 10 · Piloto, aceptación y entrega
+
+Probar con personal real en un horario acordado, conservar respaldo y una forma documentada de regresar a la web. Capacitar con la guía y ensayar contingencias. Migrar producción únicamente después de aprobación del cliente y un cierre/conciliación de corte.
+
+## 5. Pruebas que deben pasar antes de migrar
+
+- Dos cajas intentan vender la última unidad; solo una venta puede consumirla.
+- Pago mixto y parcial conserva saldo, tasa, referencia y caja tras reinicio.
+- Un pedido llega por WhatsApp/importación y por sincronización: queda una sola orden.
+- Se corta internet mientras hay pedidos, reservas y tiempos activos; TVs de LAN continúan mostrando datos locales.
+- Se reinicia PC y router y se verifica recuperación de transacciones y relojes.
+- Cambios externos de precio o reserva durante aislamiento no sobrescriben datos sin revisión.
+- Una impresora pierde papel: el trabajo conserva estado y una reimpresión se distingue como copia.
+- El propietario ve la hora de última sincronización, no una falsa conexión en vivo.
+- Se pierde el equipo principal y se restaura una copia en otro equipo.
+- Falla una actualización y se recupera sin eliminar ventas posteriores.
+- Se prueban las cuentas y permisos, límites de acceso sin conexión y revocación al reconectar.
+
+## 6. Acuerdo para la conversación
+
+Primero decidir: equipo, red y respaldo; responsabilidades de nube/local; recepción externa durante caídas; alcance de WhatsApp e impresión; soporte y costos. Después preparar el prototipo y el piloto. No es responsable fijar una fecha cerrada ni prometer cero fallos antes de revisar infraestructura y probar estos escenarios.
+
+**Acción actual autorizada:** mejoras del menú y pedidos en la versión web. **Acción pendiente:** implementar o migrar a híbrido, instalar servicios locales y contratar integraciones externas.

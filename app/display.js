@@ -1,3 +1,4 @@
+import {hasAvailableOption,startingPrice} from '../shared/menu-options.js';
 import {updateQueue} from './queue-display.js';
 import {promotionalSlides,displayMessages,fulfillmentOf,displayKey,orderDisplayName} from '../shared/presentation.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,7 +22,7 @@ export function updateDisplay(state,kind,c){
  else document.querySelector('#display-content').innerHTML=c.content;
  updateDisplayClock(Date.now());
 }
-function renderMenuBoard(){const all=latest.catalog.filter(p=>p.enabled!==false&&Number.isInteger(p.price)),size=innerWidth<600?4:innerHeight<600?6:8,pages=Math.max(1,Math.ceil(all.length/size));if(Date.now()-pageAt>10000){pageAt=Date.now();pageIndex=(pageIndex+1)%pages;}const products=all.slice((pageIndex%pages)*size,(pageIndex%pages+1)*size);document.querySelector('#display-content').innerHTML='<div class="digital-menu-grid">'+products.map(p=>`<article>${p.image?`<img src="${esc(p.image)}" alt="" loading="lazy">`:''}<div><small>${esc(p.category||p.cat)}</small><h2>${esc(p.name)}</h2><strong>${context.money(p.price)}</strong></div></article>`).join('')+'</div><p class="menu-pagination">'+(pageIndex%pages+1)+' / '+pages+'</p>';}
+function renderMenuBoard(){const all=latest.catalog.filter(p=>hasAvailableOption(p)&&Number.isInteger(p.price)),size=innerWidth<600?4:innerHeight<600?6:8,pages=Math.max(1,Math.ceil(all.length/size));if(Date.now()-pageAt>10000){pageAt=Date.now();pageIndex=(pageIndex+1)%pages;}const products=all.slice((pageIndex%pages)*size,(pageIndex%pages+1)*size);document.querySelector('#display-content').innerHTML='<div class="digital-menu-grid">'+products.map(p=>`<article>${p.image?`<img src="${esc(p.image)}" alt="" loading="lazy">`:''}<div><small>${esc(p.category||p.cat)}</small><h2>${esc(p.name)}</h2><strong>${p.options?.length?'Desde ':''}${context.money(startingPrice(p))}</strong></div></article>`).join('')+'</div><p class="menu-pagination">'+(pageIndex%pages+1)+' / '+pages+'</p>';}
 function updateOrders(orders,c){
  const now=Date.now(),current=new Map(orders.map(o=>[displayKey(o),o])),fresh=previous===null?[]:orders.filter(o=>o.status==='ready'&&previous.get(displayKey(o))?.status!=='ready');
  for(const o of fresh)pulseUntil.set(displayKey(o),now+8000);
@@ -57,7 +58,7 @@ function updateDisplayClock(now){
  if(slideId!==signature){
   slideId=signature;const visual=document.querySelector('#display-promo-visual'),copy=document.querySelector('#display-promo-copy');
   visual.innerHTML=slide.image?`<img id="board-promo-image" src="${esc(slide.image)}" alt="${esc(slide.title)}">`:`<div class="promo-art promo-art-${slide.kind}">${context.icon({park:'tree',gamer:'game',party:'heart',schedule:'clock'}[slide.kind]||'bag')}</div>`;
-  document.querySelector('#board-promo-eyebrow').textContent=slide.eyebrow;document.querySelector('#board-promo-title').textContent=slide.title;document.querySelector('#board-promo-price').textContent=Number.isInteger(slide.price)?context.money(slide.price):'';document.querySelector('#board-promo-detail').textContent=slide.detail;
+  document.querySelector('#board-promo-eyebrow').textContent=slide.eyebrow;document.querySelector('#board-promo-title').textContent=slide.title;document.querySelector('#board-promo-price').textContent=Number.isInteger(slide.price)?(slide.pricePrefix||'')+context.money(slide.price):'';document.querySelector('#board-promo-detail').textContent=slide.detail;
   document.querySelector('#promo-indicators').innerHTML=slides.map((_,i)=>`<i class="${i===promoIndex%slides.length?'active':''}"></i>`).join('');
   if(!reduced()){copy.animate?.([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:450,easing:'ease-out'});visual.animate?.([{opacity:0},{opacity:1}],{duration:450});}
  }

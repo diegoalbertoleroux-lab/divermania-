@@ -1,5 +1,6 @@
+import {menuOptionFields} from './menu-options.js';
 export const normalizeName=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-export const categoryLabels={perros:'Perros',hamburguesas:'Hamburguesas',pizzas:'Pizzas',snacks:'Snacks',bebidas:'Bebidas',combos:'Combos',fiesta:'Fiesta'};
+export const categoryLabels={perros:'Perros',hamburguesas:'Hamburguesas',pizzas:'Pizzas',snacks:'Snacks',bebidas:'Bebidas',combos:'Combos',fiesta:'Fiesta',pasapalos:'Pasapalos'};
 export function catalogFields(p,old={},inventory={}){
  const name=String(p.name||'').trim(),price=Number(p.price),mode=p.inventoryMode||old.inventoryMode||'recipe';
  if(!name||p.price===null||p.price===''||!Number.isFinite(price)||price<0)throw new Error('Indica nombre y precio válidos.');
@@ -16,12 +17,12 @@ export function catalogFields(p,old={},inventory={}){
   for(const option of values){const rows=cleanRows(p.recipeDraftsByOption?.[option]??p.recipesByOption?.[option]??old.recipeDraftsByOption?.[option]??old.recipesByOption?.[option]??[]);recipeDraftsByOption[option]=rows;recipesByOption[option]=rows.filter(r=>r.qty!==null);}
   configured=values.length?values.every(o=>recipeDraftsByOption[o].length&&recipeDraftsByOption[o].every(r=>r.qty!==null)):recipeDraft.length>0&&recipeDraft.every(r=>r.qty!==null);
  }
- const all=values.length?Object.values(recipesByOption).flat():receta,ingredientOptions=[...new Set(all.map(i=>i.id))].map(id=>({id,name:inventory[id].name}));
- return {name,price,priceCents:Math.round(price*100),cat:p.cat||old.cat||'snacks',desc:String(p.desc??old.desc??old.description??'').slice(0,600),image:String(p.image??old.image??'').slice(0,2000),options,inventoryMode:mode,stockItemId,receta,recipeDraft,recipesByOption,recipeDraftsByOption,ingredientOptions,modifiersByOption:Object.fromEntries(Object.entries(recipesByOption).map(([o,rows])=>[o,rows.map(i=>inventory[i.id].name)])),recipeStatus:configured?'configured':'pending',enabled:p.enabled!==false};
+ const all=values.length?Object.values(recipeDraftsByOption).flat():recipeDraft,ingredientOptions=[...new Set(all.map(i=>i.id))].map(id=>({id,name:inventory[id].name}));
+ return {...menuOptionFields(p,old,values),name,price,priceCents:Math.round(price*100),cat:p.cat||old.cat||'snacks',desc:String(p.desc??old.desc??old.description??'').slice(0,600),image:String(p.image??old.image??'').slice(0,2000),options,inventoryMode:mode,stockItemId,receta,recipeDraft,recipesByOption,recipeDraftsByOption,ingredientOptions,modifiersByOption:Object.fromEntries(Object.entries(recipeDraftsByOption).map(([o,rows])=>[o,rows.map(i=>inventory[i.id].name)])),recipeStatus:configured?'configured':'pending',enabled:p.enabled!==false};
 }
 export function mergeMenuProduct(raw,old={}){
  const next={...raw,id:old.id||raw.id,price:raw.priceCents===null?null:raw.priceCents/100};
- for(const key of ['receta','recipeDraft','recipesByOption','recipeDraftsByOption','inventoryMode','stockItemId','ingredientOptions','modifiersByOption','comboSlots','extras'])if(Object.hasOwn(old,key))next[key]=old[key];
+ for(const key of ['receta','recipeDraft','recipesByOption','recipeDraftsByOption','inventoryMode','stockItemId','ingredientOptions','modifiersByOption','comboSlots','extras','ingredientDetails','optionPrices','unavailableOptions'])if(Object.hasOwn(old,key))next[key]=old[key];
  if(old.options?.length)next.options=old.options;
  if(old.recipeStatus)next.recipeStatus=old.recipeStatus;
  else next.recipeStatus=old.receta?.length?'configured':'pending';

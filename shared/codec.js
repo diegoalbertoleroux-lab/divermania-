@@ -1,4 +1,4 @@
-const labels={perros:'Perros',hamburguesas:'Hamburguesas',pizzas:'Pizzas',snacks:'Snacks',combos:'Combos',fiesta:'Fiesta',bebidas:'Bebidas'};
+const labels={perros:'Perros',hamburguesas:'Hamburguesas',pizzas:'Pizzas',snacks:'Snacks',combos:'Combos',fiesta:'Fiesta',pasapalos:'Pasapalos',bebidas:'Bebidas'};
 export const statusToCloud={pending:'Pendiente',preparing:'En Proceso',ready:'Listo',delivered:'Entregado',cancelled:'Cancelado'};
 export const statusFromCloud=Object.fromEntries(Object.entries(statusToCloud).map(([a,b])=>[b,a]));
 export function productFromCloud(id,p){return {...p,id,price:p.priceCents??Math.round(Number(p.price)*100),options:(p.options||[]).flatMap(o=>o.values||[o.value||o.label||o]),category:labels[p.cat]||p.category||'Otros',description:p.desc||p.description||'',ingredients:p.inventoryMode==='unit'?[]:p.ingredientOptions?.length?p.ingredientOptions.map(x=>x.name):(p.modifierNames||[]),receta:p.receta||[],enabled:p.enabled!==false&&p.price!==null};}

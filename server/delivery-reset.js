@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {OperationError} from './errors.js';
-const business=['chats','conversaciones','buzon_chat','chat_lecturas','chat_signals','clientes','identidades','catalogo','inventario','codigos_barras','pedidos','seguimiento','pases','pases_publicos','canjes','tablero_pedidos','tablero_sesiones','transacciones','cxc','cxp','movimientos_inventario','costos_inventario','lotes','lotes_inventario','conteos_inventario','pagos_pedidos','reembolsos','conciliaciones','proveedores','ordenes_compra','turnos','grupos_pases','reservaciones','agenda_dias','movimientos_sin_turno'];
+const business=['chats','conversaciones','buzon_chat','chat_lecturas','chat_signals','clientes','identidades','catalogo','inventario','codigos_barras','pedidos','cambios_entrega','seguimiento','pases','pases_publicos','canjes','tablero_pedidos','tablero_sesiones','transacciones','cxc','cxp','movimientos_inventario','costos_inventario','lotes','lotes_inventario','conteos_inventario','pagos_pedidos','reembolsos','conciliaciones','proveedores','ordenes_compra','turnos','grupos_pases','reservaciones','agenda_dias','movimientos_sin_turno'];
 const preserve=new Set(['catalogo','inventario','codigos_barras']);
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export function createDeliveryReset({db}){
