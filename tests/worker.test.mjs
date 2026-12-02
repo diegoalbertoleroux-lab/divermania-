@@ -46,7 +46,7 @@ test('Worker rechaza otros orígenes, oculta errores internos y conserva los rec
   assert.equal((await worker.fetch(new Request('https://local.example/api/control',{method:'POST',headers:{Origin:'https://other.example'}}),env)).status,403);
   const health=await (await worker.fetch(new Request('https://local.example/api/health'),env)).json();assert.equal(health.configured,false);
   const services={auth:{verifyIdToken:async()=>({uid:'cash',token:{role:'cash'}})},controller:{handle:()=>{throw new Error('SECRET');}}};const testWorker=createWorker({services});
-  const response=await testWorker.fetch(new Request('https://local.example/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{type:'clock',key:crypto.randomUUID()}})}),env);assert.equal(response.status,500);assert.ok(!(await response.text()).includes('SECRET'));
+  const response=await testWorker.fetch(new Request('https://local.example/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{type:'orders.status',key:crypto.randomUUID()}})}),env);assert.equal(response.status,500);assert.ok(!(await response.text()).includes('SECRET'));
 });
 test('Imágenes requieren administrador, contenido válido y tamaño acotado',async()=>{
   let stored=0;const storage={put:async()=>stored++},worker=createWorker({services:{auth:{verifyIdToken:async value=>({uid:value,token:{role:value}})}}});

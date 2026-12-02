@@ -1,3 +1,5 @@
+import {createPublicSecurity} from './public-security.js';
+import {createHash} from 'node:crypto';
 import {createController} from './control.js';
 import {createFirestore} from './firestore-rest.js';
 import {createGoogleAuth,serviceAccountCredentials} from './google-auth.js';
@@ -16,8 +18,8 @@ const contentTypes={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
 export function imageType(bytes){if(bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return 'image/jpeg';if([137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return 'image/png';if(new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP')return 'image/webp';return null;}
 
 // Dependencies are injectable for HTTP tests against the local Firestore emulator.
-export function createWorker({services,cache}={}){
-  let savedSecret,runtime;
+export function createWorker({services,cache,securitySecret,securityFetcher}={}){
+  let savedSecret,runtime;const security=createPublicSecurity({secret:securitySecret,fetcher:securityFetcher});const inflight=new Map();
   function connect(env){
     if(services)return services;
     if(env.FIREBASE_PROJECT_ID!==PROJECT)throw new OperationError('unavailable','Falta completar la configuración de Divermanía.');
@@ -33,13 +35,14 @@ export function createWorker({services,cache}={}){
     const result=await runtime.controller.handle({data:{type:'catalog.public',payload:{},key:crypto.randomUUID()}}),response=json({result});
     if(cacheApi){const copy=new Response(response.body,{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}});await cacheApi.put(cacheKey,copy.clone());return new Response(copy.body,{headers:response.headers});}return response;
   }
+  async function publicResult(request,data,runtime,context){const type=data.type,p=data.payload||{};security.readGuard(request,type,p);if(type==='clock')return json({result:{serverNow:Date.now()}});const ttl=type==='orders.status'?3:type==='clock'?20:5,cacheApi=cache||globalThis.caches?.default,hash=createHash('sha256').update(type+':'+(p.token||'')).digest('hex'),cacheKey=new Request(new URL('/api/_public-cache/'+hash,request.url));const hit=await cacheApi?.match(cacheKey);if(hit)return json(await hit.json());if(inflight.has(hash))return json(await inflight.get(hash));const promise=(async()=>{const result=await runtime.controller.handle({data}),body={result};if(cacheApi)await cacheApi.put(cacheKey,new Response(JSON.stringify(body),{headers:{'Content-Type':'application/json','Cache-Control':'public,max-age='+ttl}}));return body;})();inflight.set(hash,promise);try{return json(await promise);}finally{inflight.delete(hash);}}
   return {async fetch(request,env,context){
     const url=new URL(request.url),path=url.pathname;
     if(!path.startsWith('/api/'))return env.ASSETS.fetch(request);
     try{
       const origin=request.headers.get('Origin');if(origin&&origin!==url.origin)throw new OperationError('permission-denied','Abre esta operación desde la página de Divermanía.');
       if(path==='/api/health'&&request.method==='GET')return json({ok:true,backend:'cloudflare-workers',project:PROJECT,configured:!!env.FIREBASE_SERVICE_ACCOUNT,images:!!env.MENU_IMAGES});
-      if(path==='/api/firebase-config'&&request.method==='GET'){
+      if(path==='/api/public-checkout'&&request.method==='GET'){const r=security.bootstrap(request,env);const response=json(r.body);if(r.setCookie)response.headers.set('Set-Cookie',r.setCookie);return response;}if(path==='/api/firebase-config'&&request.method==='GET'){security.guard('config:'+security.ip(request),120);
         const config=await connect(env).auth.publicClientConfig();
         return json({apiKey:config.apiKey,projectId:PROJECT,authDomain:PROJECT+'.firebaseapp.com'});
       }
@@ -60,8 +63,8 @@ export function createWorker({services,cache}={}){
       if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')throw new OperationError('invalid-argument','Solicitud inválida.');
       let data;try{data=JSON.parse(new TextDecoder().decode(await readLimited(request,256*1024)));}catch(e){if(e instanceof OperationError)throw e;throw new OperationError('invalid-argument','Solicitud inválida.');}
       if(!data||typeof data!=='object'||Array.isArray(data)||!data.data||typeof data.data!=='object'||Array.isArray(data.data)||data.data.payload&&(typeof data.data.payload!=='object'||Array.isArray(data.data.payload)))throw new OperationError('invalid-argument','Solicitud inválida.');
-      if(data.data.type==='catalog.public')return await catalog(request,runtime,context);
-      const result=await runtime.controller.handle({data:data.data,auth:actor,rawRequest:{ip:request.headers.get('CF-Connecting-IP')||'unknown'},defer:context?.waitUntil?promise=>context.waitUntil(promise):null});
+      if(data.data.type==='catalog.public'){security.readGuard(request,'catalog.public');return await catalog(request,runtime,context);}if(['order.track','pass.track','orders.status','clock'].includes(data.data.type))return await publicResult(request,data.data,runtime,context);const visitorId=data.data.type==='order.create'&&!actor?await security.verify(request,env,data.data,data.verification):null;
+      const result=await runtime.controller.handle({data:data.data,auth:actor,rawRequest:{ip:request.headers.get('CF-Connecting-IP')||'unknown',visitorId},defer:context?.waitUntil?promise=>context.waitUntil(promise):null});
       return json({result});
     }catch(error){const known=error instanceof OperationError;return json({error:{status:(known?error.code:'internal').replaceAll('-','_').toUpperCase(),message:known?error.message:'No se pudo completar la operación. Conserva el pedido y vuelve a intentarlo.'}},codes[error.code]||500);}
   }};

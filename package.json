@@ -20,6 +20,7 @@
     "wrangler": "^4.169.0"
   },
   "overrides": {
-    "@grpc/grpc-js": "1.14.7"
+    "@grpc/grpc-js": "1.14.7",
+    "ws": "8.23.1"
   }
 }

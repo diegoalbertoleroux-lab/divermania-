@@ -24,11 +24,11 @@ await db.doc('clientes/private').set({name:'Cliente privado',phone:'0000000000'}
 await db.doc('dispositivos/screen-test').set({revoked:false,kind:'orders'});
 await db.doc('tablero_pedidos/demo').set({number:101,status:'ready',displayName:'Cliente'});
 await db.doc('seguimiento/'+'a'.repeat(64)).set({number:101,status:'ready'});
-assert.equal(await allowed('catalogo/water'),200);
+assert.equal(await allowed('catalogo/water'),403);
 assert.equal(await allowed('inventario/water'),403);
 assert.equal(await allowed('clientes/private','screen'),403);
 assert.equal(await allowed('tablero_pedidos','screen'),200);
-assert.equal(await allowed('seguimiento/'+'a'.repeat(64)),200);
+assert.equal(await allowed('seguimiento/'+'a'.repeat(64)),403);
 assert.equal(await allowed('seguimiento'),403);
 await db.doc('dispositivos/screen-test').update({revoked:true});assert.equal(await allowed('tablero_pedidos','screen'),403);
 assert.equal(await allowed('inventario/water','admin'),200);

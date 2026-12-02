@@ -132,8 +132,19 @@ async function updateWorkspaceRules(){
  const ruleset=await google(`https://firebaserules.googleapis.com/v1/projects/${project}/rulesets`,{method:'POST',body:{source:{files:[{name:'firestore.rules',content}]}}});
  const releaseUrl=`https://firebaserules.googleapis.com/v1/projects/${project}/releases/cloud.firestore`;
  await google(releaseUrl,{method:'PATCH',body:{release:{name:`projects/${project}/releases/cloud.firestore`,rulesetName:ruleset.name}}});
- await google(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/control_meta/workspaceRules`,{method:'PATCH',body:{fields:{version:{integerValue:'1'},updatedAt:{integerValue:String(Date.now())},previousRules:{stringValue:previous.rulesetName}}}});
- console.log('Reglas de permisos actualizadas. Ya puedes personalizar los accesos desde Usuarios y permisos. No se cambiaron pedidos ni existencias.');
+ // The readiness marker is written only after an unauthenticated request is denied.
+ const base=`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
+ const sample=await google(base+'/catalogo?pageSize=1&mask.fieldPaths=name');
+ const target=sample.documents?.[0]?.name;
+ const checkUrl=target?'https://firestore.googleapis.com/v1/'+target+'?mask.fieldPaths=name':base+'/catalogo?pageSize=1&mask.fieldPaths=name';
+ const denial=await fetch(checkUrl,{signal:AbortSignal.timeout(15000)});
+ await denial.body?.cancel();
+ if(denial.status!==403)throw new Error('Las reglas se publicaron, pero la comprobación anónima no devolvió 403. No se marcó la activación como verificada. Revisa las reglas en Firebase antes de operar.');
+ const check=await fetch('https://divermania.pages.dev/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{type:'catalog.public',payload:{},key:crypto.randomUUID()}}),signal:AbortSignal.timeout(20000)});
+ const publicMenu=await check.json();
+ if(!check.ok||!Array.isArray(publicMenu.result?.products))throw new Error('Las reglas se publicaron y bloquearon la lectura anónima directa, pero el menú público no se pudo comprobar. No se registró la activación como verificada. Revisa el servicio web.');
+ await google(base+'/control_meta/workspaceRules',{method:'PATCH',body:{fields:{version:{integerValue:'2'},updatedAt:{integerValue:String(Date.now())},previousRules:{stringValue:previous.rulesetName},anonymousCatalogDenied:{booleanValue:true}}}});
+ console.log('Reglas publicadas y verificadas: catálogo privado protegido y menú público disponible. No se cambiaron pedidos ni existencias.');
 }
 try{
   console.log(`Divermanía · Firebase Spark + Cloudflare Workers Free · Etapa: ${stage}`);

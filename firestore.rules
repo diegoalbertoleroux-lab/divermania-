@@ -12,15 +12,15 @@ service cloud.firestore {
   match /menu_publico/{id} {allow read: if true; allow write: if false;}
   match /catalogo/{id} {allow read: if staff(); allow write: if false;}
   match /inventario/{id} {allow read: if permitted('inventory.view',['cash','inventory','supervisor']); allow write: if false;}
-  match /pedidos/{id} {allow read: if permitted('orders.view',['cash','kitchen','supervisor']); allow write: if false;}
+  match /pedidos/{id} {allow read: if permitted('orders.view',['cash','kitchen','supervisor']) && (permitted('customers',['cash','supervisor']) || permitted('payments',['cash','supervisor']) || permitted('finance',['cash','supervisor'])); allow write: if false;}
   match /pases/{id} {allow read: if permitted('passes.view',['cash','entrance','gamer','supervisor']); allow write: if false;}
   match /canjes/{id} {allow read: if permitted('passes.view',['cash','entrance','gamer','supervisor']) || permitted('vouchers',['kitchen']); allow write: if false;}
   match /estaciones/{id} {allow read: if permitted('passes.view',['cash','entrance','gamer','supervisor']); allow write: if false;}
   match /estaciones_publicas/{id} {allow read: if staff() || display('gamer') || display('park'); allow write: if false;}
   match /tablero_pedidos/{id} {allow read: if permitted('orders.view',['cash','kitchen','supervisor']) || display('orders'); allow write: if false;}
   match /tablero_sesiones/{id} {allow read: if permitted('passes.view',['cash','entrance','gamer','supervisor']) || display('gamer') || display('park'); allow write: if false;}
-  match /pases_publicos/{token} {allow get: if token.size() >= 48; allow list,write: if false;}
-  match /seguimiento/{token} {allow get: if token.size() >= 48; allow list,write: if false;}
+  match /pases_publicos/{token} {allow read,write: if false;}
+  match /seguimiento/{token} {allow read,write: if false;}
   match /clientes/{id} {allow read: if permitted('customers',['cash','entrance','supervisor']); allow write: if false; match /visitas/{day}{allow read: if permitted('customers',['cash','entrance','supervisor']); allow write: if false;}}
   match /transacciones/{id} {allow read: if permitted('finance',['cash','supervisor']); allow write: if false;}
   match /cxc/{id} {allow read: if permitted('finance',['cash','supervisor']); allow write: if false;}

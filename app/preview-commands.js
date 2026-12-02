@@ -7,7 +7,7 @@ import {catalogFields,mergeMenuProduct,normalizeName} from '../shared/catalog.js
 import {productFromCloud} from '../shared/codec.js';
 import {packages} from '../shared/settings.js';
 const assert=(ok,message)=>{if(!ok)throw new Error(message);};
-export async function executePreview(driver,type,p,key){if(['workspace.meta','appearance.public','orders.status','access.list','delivery.preview','reservation.list','customer.lookup','chat.directory','chat.list','workspace.audit','workspace.export','workspace.costs','chat.inbox','inventory.history','inventory.shopping','supplier.list','inventory.lots','finance.report','inventory.count.list'].includes(type))return workspacePreview(driver.readState(),type,p,key,Date.now());return driver.mutate(s=>{
+export async function executePreview(driver,type,p,key){if(['workspace.meta','finance.rates.get','appearance.public','orders.status','access.list','delivery.preview','delivery.reset.pending','reservation.list','customer.lookup','chat.directory','chat.list','workspace.audit','workspace.export','workspace.costs','chat.inbox','inventory.history','inventory.shopping','supplier.list','inventory.lots','finance.report','inventory.count.list'].includes(type))return workspacePreview(driver.readState(),type,p,key,Date.now());return driver.mutate(s=>{
  const signature=JSON.stringify(type==='access.create'?{...p,password:'[no se conserva]'}:p),prior=s.idempotency.find(x=>x.key===key);if(prior){assert(!prior.type||prior.type===type,'Identificador usado para otra operación.');assert(!prior.signature||prior.signature===signature,'El contenido de este reintento cambió.');return prior.result;}
  let result={};const now=Date.now();
  const extension=workspacePreview(s,type,p,key,now);

@@ -1,0 +1,5 @@
+// Persist only what is needed to display the cached menu and running clocks.
+const pick=(value,keys)=>Object.fromEntries(keys.filter(k=>value[k]!==undefined).map(k=>[k,value[k]]));
+export function cachedCatalog(products=[]){return products.map(p=>({...pick(p,['id','name','price','cat','category','description','image','imageMask','options','ingredients','modifiersByOption','ingredientDetails','optionPrices','unavailableOptions','comboSlots','inventoryMode','stockItemId','enabled']),extras:(p.extras||[]).map(e=>pick(e,['id','name','priceCents']))}));}
+export function cachedSessions(tickets=[]){return tickets.map(t=>pick(t,['id','number','area','status','minutes','startedAt','endAt','stationId','alarmAcknowledgedEndAt']));}
+export function kitchenOrder(order){return {...pick(order,['id','number','token','status','table','deliveryType','zone','fulfillment','fulfillmentUpdatedAt','items','total','createdAt','updatedAt','notes','paymentConfirmed','inventoryStatus','kind','voucherId']),name:String(order.name||order.displayName||'Visitante').trim().split(/\s+/)[0]||'Visitante'};}

@@ -12,7 +12,7 @@ export function normalizePayments(rows,dueCents,{partial=false}={}){
   const amountCents=Math.min(remaining,tenderedCents),changeCents=tenderedCents-amountCents;
   if(changeCents&&method!=='efectivo')throw new Error('Un pago electrónico no puede superar el saldo pendiente.');
   remaining-=amountCents;
-  return {currency,method,rate:currency==='USD'?null:rate,receivedAmount:Math.round(received*100)/100,originalAmount:Math.round(amountCents*rate)/100,amountCents,changeAmount:Math.round(changeCents*rate)/100,externalRef:String(row.externalRef||'').trim().slice(0,150)};
+  return {currency,method,rate:currency==='USD'?null:rate,receivedAmount:Math.round(received*100)/100,originalAmount:Math.round(amountCents*rate)/100,amountCents,changeAmount:Math.round(changeCents*rate)/100,ratePolicyVersion:row.ratePolicyVersion||null,externalRef:String(row.externalRef||'').trim().slice(0,150)};
  });
  if(!partial&&remaining)throw new Error('Falta completar el pago del importe total.');
  return {parts,amountCents:dueCents-remaining,remainingCents:remaining,currency:parts.length===1?parts[0].currency:'MIXED',method:parts.length===1?parts[0].method:'mixto',originalAmount:parts.length===1?parts[0].originalAmount:null,rate:parts.length===1?parts[0].rate:null,externalRef:parts.map(p=>p.externalRef).filter(Boolean).join(' · '),rateRecordedAt:Date.now()};

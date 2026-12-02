@@ -14,12 +14,12 @@ const {getFirestore}=require('firebase-admin/firestore'),{getAuth}=require('fire
 const api=`http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${project}/databases/(default)/documents`;
 const authApi=`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1`;
 const actors={};
-for(const [role,claims] of [['admin',{role:'admin'}],['cash',{role:'cash'}],['gamer',{role:'gamer'}],['screen',{screen:true,board:'orders',deviceId:'screen-test'}]]){
+for(const [role,claims] of [['admin',{role:'admin'}],['cash',{role:'cash'}],['gamer',{role:'gamer'}],['kitchen',{role:'kitchen'}],['screen',{screen:true,board:'orders',deviceId:'screen-test'}]]){
  const password=crypto.randomUUID();const user=await auth.createUser({email:`${role}@example.invalid`,password});await auth.setCustomUserClaims(user.uid,claims);
  const response=await fetch(authApi+'/accounts:signInWithPassword?key=emulator',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:user.email,password,returnSecureToken:true})});assert.ok(response.ok);const {idToken}=await response.json();actors[role]={uid:user.uid,token:claims,idToken};
 }
 async function allowed(path,role,method='GET',body){const response=await fetch(api+'/'+path,{method,headers:{...(role?{Authorization:'Bearer '+actors[role].idToken}:{}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return response.status;}
-await db.doc('control_meta/reception').set({lastSeen:Date.now(),paused:false});
+await db.doc('control_meta/reception').set({lastSeen:Date.now(),paused:false});await db.doc('configuracion/tasas').set({version:'emulator-policy',rates:{VES:200,EUR:1,USDT:1}});
 await db.doc('catalogo/water').set({name:'Agua 500 ml',price:1,priceCents:100,cat:'bebidas',enabled:true,inventoryMode:'unit',stockItemId:'water',receta:[]});
 await db.doc('inventario/water').set({name:'Agua 500 ml',unit:'und',kind:'retail',stock:1,minStock:1});
 await db.doc('clientes/private').set({name:'Cliente privado',phone:'0000000000'});
@@ -30,7 +30,7 @@ assert.equal(await allowed('catalogo/water'),403);
 assert.equal(await allowed('inventario/water'),403);
 assert.equal(await allowed('clientes/private','screen'),403);
 assert.equal(await allowed('tablero_pedidos','screen'),200);
-assert.equal(await allowed('seguimiento/'+'a'.repeat(64)),200);
+assert.equal(await allowed('seguimiento/'+'a'.repeat(64)),403);
 assert.equal(await allowed('seguimiento'),403);
 await db.doc('dispositivos/screen-test').update({revoked:true});assert.equal(await allowed('tablero_pedidos','screen'),403);
 assert.equal(await allowed('inventario/water','admin'),200);
@@ -38,8 +38,8 @@ for(const role of ['admin','cash','gamer'])assert.equal(await allowed('inventari
 const rest=createFirestore({project,accessToken:async()=>'owner',baseUrl:'http://'+process.env.FIRESTORE_EMULATOR_HOST});
 const services={db:rest,auth:{getUser:uid=>auth.getUser(uid),listUsers:()=>auth.listUsers(),setCustomUserClaims:(...args)=>auth.setCustomUserClaims(...args),verifyIdToken:async token=>{const claims=await auth.verifyIdToken(token);return {uid:claims.uid,token:claims};},createCustomToken:(...args)=>auth.createCustomToken(...args),revokeRefreshTokens:uid=>auth.revokeRefreshTokens(uid)}};
 services.controller=createController(services);
-const worker=createWorker({services});
-const call=async(type,payload={},role='admin',key=crypto.randomUUID())=>{const request=new Request('https://local.example/api/control',{method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':'127.0.0.1',...(role?{Authorization:'Bearer '+actors[role].idToken}:{})},body:JSON.stringify({data:{type,payload,key}})});const response=await worker.fetch(request,{}),data=await response.json();if(data.error){const error=new Error(data.error.message);error.code=data.error.status;throw error;}assert.equal(response.status,200);return data.result;};
+const worker=createWorker({services,securitySecret:'local-emulator-only'});let publicCookie;{const r=await worker.fetch(new Request('https://local.example/api/public-checkout'),{});publicCookie=r.headers.get('Set-Cookie').split(';')[0];}
+const call=async(type,payload={},role='admin',key=crypto.randomUUID())=>{const request=new Request('https://local.example/api/control',{method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':'127.0.0.1',...(role?{Authorization:'Bearer '+actors[role].idToken}:{Cookie:publicCookie})},body:JSON.stringify({data:{type,payload,key}})});const response=await worker.fetch(request,{}),data=await response.json();if(data.error){const error=new Error(data.error.message);error.code=data.error.status;throw error;}assert.equal(response.status,200);return data.result;};
 await assert.rejects(call('ticket.create',{},'gamer'));
 await assert.rejects(call('inventory.purchase',{id:'water',qty:10,costUsd:2},null));
 const menu=await call('catalog.public',{},null);assert.equal(menu.products[0].name,'Agua 500 ml');assert.ok(!JSON.stringify(menu).includes('\"stock\":'));
@@ -159,6 +159,11 @@ const reservationPayload={name:'Responsable QA',phone:'04121234567',people:12,st
 await db.doc('inventario/menu_pollo').set({name:'Pollo QA',unit:'und',stock:10});await db.doc('inventario/menu_carne').set({name:'Carne QA',unit:'und',stock:10});
 const variantProduct=await call('catalog.save',{name:'Pasapalos QA',price:5,cat:'pasapalos',options:['Carne','Pollo'],optionPrices:{Pollo:700},unavailableOptions:['Carne'],ingredientDetails:'Pan y proteína elegida.',recipeDraftsByOption:{Pollo:[{id:'menu_pollo',qty:1}],Carne:[{id:'menu_carne',qty:1}]}});
 await assert.rejects(call('order.create',{name:'QA',items:[{productId:variantProduct.id,qty:1,option:'Carne'}]}),/no está disponible/);const variantOrder=await call('order.create',{name:'QA',deliveryType:'Mesa',table:'2',items:[{productId:variantProduct.id,qty:1,option:'Pollo'}]});assert.equal((await db.doc('pedidos/'+variantOrder.id).get()).data().totalCents,700);await call('order.status',{id:variantOrder.id,status:'preparing'});await call('order.fulfillment',{id:variantOrder.id,deliveryType:'Retiro'});assert.equal((await db.doc('seguimiento/'+variantOrder.token).get()).data().table,'Retiro');assert.equal((await db.doc('tablero_pedidos/'+variantOrder.id).get()).data().fulfillment,'pickup');assert.equal((await db.doc('inventario/menu_pollo').get()).data().stock,9);console.log('MENU FLOWS OK: explicit protein, server price, blocked variant, preserved stock and changed fulfillment in tracking/TV.');
+assert.equal(await allowed('pedidos/'+variantOrder.id,'kitchen'),403);
+const kitchen=await call('orders.snapshot',{},'kitchen');assert.equal(kitchen.projected,true);assert.ok(kitchen.orders.some(o=>o.id===variantOrder.id));assert.ok(kitchen.orders.every(o=>!('phone' in o)&&!('address' in o)&&!('customerId' in o)));
+assert.equal((await call('orders.snapshot',{revision:kitchen.revision},'kitchen')).unchanged,true);
+await assert.rejects(call('order.payment',{id:variantOrder.id,payments:[{method:'efectivo',currency:'VES',amount:7,rate:1}]},'cash'),/autorizada/);
+console.log('SECURITY FLOWS OK: public raw tracking denied, kitchen active query/projection, revision polling and cashier rate validation.');
 const review=await call('delivery.preview');assert.ok(review.backup.data.clientes.length>0);const reset=await call('delivery.reset.start',{mode:'operations',confirm:'BORRAR DATOS DE PRUEBA',backupDownloaded:true,fingerprint:review.fingerprint});let progress=reset;while(progress.state!=='done')progress=await call('delivery.reset.step',{id:reset.id});assert.equal((await db.collection('pedidos').get()).size,0);assert.equal((await db.collection('clientes').get()).size,0);assert.equal((await db.collectionGroup('mensajes').get()).size,0);assert.ok((await db.collection('catalogo').get()).size>0);assert.equal((await db.doc('control_meta/maintenance').get()).data().active,false);
 console.log('DELIVERY FLOWS OK: family groups, nickname, reservation conflict/deposit/refund and guarded resumable reset; demo project only.');
 await db.terminate();
