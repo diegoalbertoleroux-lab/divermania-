@@ -1,0 +1,23 @@
+/*
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://apis.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://challenges.cloudflare.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://ve.dolarapi.com; frame-src https://*.firebaseapp.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+/app/*
+  Cache-Control: no-cache
+/shared/*
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/*.html
+  Cache-Control: no-cache
+
+/admin*
+  Cache-Control: no-cache
+/gestion*
+  Cache-Control: no-store
+/cliente*
+  Cache-Control: no-cache
